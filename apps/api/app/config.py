@@ -6,6 +6,11 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+LOCAL_ENVS = frozenset({"development", "test"})
+# "demo" is a public portfolio deployment: production security settings, but every
+# external provider is simulated and real outbound connectors stay disabled.
+PUBLIC_ENVS = frozenset({"demo", "production"})
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
@@ -48,10 +53,26 @@ class Settings(BaseSettings):
     app_callback_test_private_host: str = ""
     app_callback_test_ca_file: str = ""
 
+    @property
+    def is_local(self) -> bool:
+        return self.app_env in LOCAL_ENVS
+
+    @property
+    def is_public(self) -> bool:
+        return self.app_env in PUBLIC_ENVS
+
+    @property
+    def is_demo(self) -> bool:
+        return self.app_env == "demo"
+
+    @property
+    def allows_fake_providers(self) -> bool:
+        return self.is_local or self.is_demo
+
     def allowed_web_origins(self) -> tuple[str, ...]:
         """Accept the two equivalent HTTP loopback URLs only in local/test mode."""
         origins = [self.web_origin]
-        if self.app_env not in {"development", "test"}:
+        if not self.is_local:
             return tuple(origins)
         parsed = urlsplit(self.web_origin)
         if parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1"}:
@@ -63,14 +84,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def production_auth_config(self) -> "Settings":
+        if self.app_env not in LOCAL_ENVS | PUBLIC_ENVS:
+            raise ValueError("APP_ENV must be development, test, demo, or production")
         if self.run_summary_retention_days <= self.run_detail_retention_days:
             raise ValueError("Summary retention must exceed detail retention")
-        if self.app_env == "production" and not self.metrics_token.get_secret_value():
+        if self.is_public and not self.metrics_token.get_secret_value():
             raise ValueError("Production requires a metrics scrape token")
         if self.llm_provider_mode not in {"fake", "openai"} or (
-            self.llm_provider_mode == "fake" and self.app_env not in {"development", "test"}
+            self.llm_provider_mode == "fake" and not self.allows_fake_providers
         ):
-            raise ValueError("Fake LLM provider requires a local or test environment")
+            raise ValueError("Fake LLM provider requires a local, test, or demo environment")
         if self.llm_provider_mode == "openai" and (
             not self.openai_api_key.get_secret_value()
             or not self.openai_model
@@ -79,21 +102,37 @@ class Settings(BaseSettings):
         ):
             raise ValueError("OpenAI provider requires model, key and pricing configuration")
         if self.integration_provider_mode not in {"real", "fake"} or (
-            self.integration_provider_mode == "fake" and self.app_env not in {"development", "test"}
+            self.integration_provider_mode == "fake" and not self.allows_fake_providers
         ):
-            raise ValueError("Fake integration providers require a local or test environment")
+            raise ValueError("Fake integration providers require a local, test, or demo environment")
         if self.integration_fake_rate_limit_first and self.integration_provider_mode != "fake":
             raise ValueError("Fake rate limiting requires a fake provider")
-        if self.app_env == "production" and (
+        if self.is_public and (
             not self.oidc_issuer.startswith("https://")
             or not self.api_public_url.startswith("https://")
             or not self.web_origin.startswith("https://")
             or not self.oidc_client_id
             or not self.oidc_client_secret.get_secret_value()
             or self.session_secret.get_secret_value().startswith("local-only-")
+            or len(self.session_secret.get_secret_value()) < 32
         ):
             raise ValueError(
                 "Production requires HTTPS OIDC, public origins, and a unique session secret"
+            )
+        if self.is_public and "local-only-" in self.database_url:
+            raise ValueError("Public deployments require a unique database password")
+        if self.is_public and not (
+            self.integration_encryption_key.get_secret_value()
+            or self.integration_keyring.get_secret_value()
+        ):
+            raise ValueError("Public deployments require an integration encryption key")
+        if self.is_demo and (
+            self.llm_provider_mode != "fake"
+            or self.integration_provider_mode != "fake"
+            or self.http_connector_enabled
+        ):
+            raise ValueError(
+                "Demo mode requires fake model and integration providers and no HTTP connector"
             )
         if self.http_connector_enabled:
             try:

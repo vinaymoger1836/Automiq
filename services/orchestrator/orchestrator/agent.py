@@ -236,7 +236,7 @@ async def run_agent(
             config.input_schema,
         )
     provider: ModelProvider = FakeProvider() if config.model_profile == "fake" else OpenAIProvider()
-    if config.model_profile == "fake" and get_settings().app_env not in {"development", "test"}:
+    if config.model_profile == "fake" and not get_settings().allows_fake_providers:
         raise AgentFailure("model_unavailable")
     settings = get_settings()
     estimated_input = math.ceil(

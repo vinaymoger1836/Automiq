@@ -66,6 +66,7 @@ export default function StudioPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [authState, setAuthState] = useState<"loading" | "signed_out" | "signed_in">("loading");
   const [devIdentity, setDevIdentity] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [selected, setSelected] = useState<Workflow | null>(null);
@@ -147,7 +148,7 @@ export default function StudioPage() {
   useEffect(() => {
     setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
     void loadMe();
-    void api<{ dev_identity: boolean }>("/auth/modes").then((modes) => setDevIdentity(modes.dev_identity)).catch(() => {});
+    void api<{ dev_identity: boolean; demo?: boolean }>("/auth/modes").then((modes) => { setDevIdentity(modes.dev_identity); setDemoMode(modes.demo === true); }).catch(() => {});
   }, [loadMe]);
 
   const openWorkflow = useCallback(async (ws: string, id: string) => {
@@ -501,12 +502,13 @@ export default function StudioPage() {
   return <main className="studio-shell">
     <header className="studio-topbar">
       <a className="studio-brand" href="/"><span className="brand-mark" aria-hidden="true">A</span><span>automiq</span><span className="studio-brand-divider" /><small>STUDIO</small></a>
-      <div className="studio-top-actions"><span className="studio-environment"><i /> LOCAL WORKSPACE</span>
+      <div className="studio-top-actions"><span className="studio-environment"><i /> {demoMode ? "PUBLIC DEMO" : "LOCAL WORKSPACE"}</span>
         <button className="theme-button" type="button" onClick={switchTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
           {theme === "dark" ? "☀ Light" : "◐ Dark"}</button>
         {me && <span className="user-pill" title={me.email}>{me.email.slice(0, 1).toUpperCase()}</span>}
       </div>
     </header>
+    {demoMode && <p className="demo-banner" role="note"><strong>Public demo</strong><span>GitHub, Slack, and AI model calls are simulated. Do not enter real credentials; demo data may be reset.</span></p>}
 
     {authState === "loading" ? <section className="studio-centered" role="status"><div className="spinner" /><h1>Opening your workspace</h1><p>Checking your session and workflow access.</p></section> :
     authState === "signed_out" ? <section className="studio-centered auth-card">

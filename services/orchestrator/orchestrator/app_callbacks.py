@@ -33,6 +33,9 @@ class CallbackError(Exception):
 
 async def post_callback(url: str, body: bytes, secret: str) -> None:
     settings = get_settings()
+    if settings.is_demo:
+        # Defense in depth: the API also refuses callback URLs in demo mode.
+        raise CallbackError("callback_disabled")
     parsed = urlsplit(url)
     host = parsed.hostname
     if host is None or parsed.scheme != "https":

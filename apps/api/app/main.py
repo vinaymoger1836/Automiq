@@ -57,7 +57,7 @@ app.add_middleware(
     secret_key=settings.session_secret.get_secret_value(),
     session_cookie="automiq_session",
     same_site="lax",
-    https_only=settings.app_env == "production",
+    https_only=settings.is_public,
     max_age=60 * 60 * 12,
 )
 app.add_middleware(

@@ -57,6 +57,8 @@ class ConnectionCreate(BaseModel):
         validate_event_types(self.outbound_schemas)
         if not self.inbound_schemas and not self.outbound_schemas:
             raise ValueError("At least one event type is required")
+        if get_settings().is_demo and (self.callback_url or self.outbound_schemas):
+            raise ValueError("Outbound app callbacks are disabled in the public demo")
         if self.outbound_schemas and not self.callback_url:
             raise ValueError("Outbound events need a callback URL")
         self.callback_url = validate_callback_url(

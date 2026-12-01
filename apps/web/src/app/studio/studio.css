@@ -196,3 +196,6 @@
 .approval-inbox .connection-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .flow-approval .flow-node-icon { color: var(--studio-warning); }
 .flow-agent .flow-node-icon { color: var(--accent); }
+.demo-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0; padding: 10px clamp(20px, 3vw, 44px); background: var(--surface-2); border-bottom: 1px solid var(--line); border-left: 4px solid var(--focus); color: var(--text); font-size: 13px; line-height: 1.45; }
+.demo-banner strong { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.demo-banner span { color: var(--text); min-width: 0; overflow-wrap: anywhere; }

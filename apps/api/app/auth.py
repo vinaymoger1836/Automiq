@@ -65,7 +65,7 @@ def require_csrf(request: Request) -> None:
 
 
 def require_dev_origin(request: Request) -> None:
-    if get_settings().app_env not in {"development", "test"}:
+    if not get_settings().is_local:
         raise HTTPException(status_code=404, detail="Not found")
     if request.headers.get("origin") not in get_settings().allowed_web_origins():
         raise HTTPException(status_code=403, detail="Origin check failed")
@@ -96,7 +96,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.get("/modes")
 async def auth_modes() -> dict[str, bool]:
-    return {"dev_identity": get_settings().app_env in {"development", "test"}}
+    settings = get_settings()
+    return {"dev_identity": settings.is_local, "demo": settings.is_demo}
 
 
 @router.post("/dev")
