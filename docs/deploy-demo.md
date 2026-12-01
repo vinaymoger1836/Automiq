@@ -150,6 +150,17 @@ Observed on 2026-12-01 (Windows 11, Docker Engine 29.6.2, Compose 5.3.1, Python 
   - refusal of an outbound app callback.
 
   Light and dark themes showed no horizontal overflow at 375, 768, 1280, and 1440 px; the 375 and 1280 px screenshots were reviewed.
-- Local-mode regressions after the change, all passed: the acceptance spec, the Phase 4 browser spec, the Phase 5 script (47 scenarios), and the Phase 7 custom-app E2E (39 checks plus 3 browser scenarios).
+- Dependency scans before deployment found critical Next.js advisories for versions 16.0.0–16.4.4. One of them covers self-hosted apps that forward fetched responses, which is the web proxy pattern used here. They also found eight `authlib` advisories affecting the OIDC client. The following changes fixed them:
+  - Next.js upgraded to 16.4.6;
+  - non-breaking `npm audit fix` updates applied;
+  - the unused `zod` dependency removed;
+  - `authlib` upgraded to 1.9.10, `certifi` to 2026.11.20, `joserfc` to 1.8.0, and OpenTelemetry to 1.45.2.
 
-Evidence (Git-ignored): `artifacts/e2e/demo/` contains `config-report.json`, `report.json`, `playwright.xml`, and eight screenshots, with traces kept on failure. The worker-side callback refusal is a second safeguard and is not reached in E2E, because the API refuses first.
+  Afterwards `npm audit` reported 0 vulnerabilities and `pip-audit` reported none across the locked Python packages.
+- After those upgrades, all of these passed:
+  - the demo config checks (11) and the demo spec (twice);
+  - the acceptance spec and the Phase 4, Phase 5, and custom-app browser specs;
+  - the Phase 4 integrations script (42), the Phase 5 script (47, with worker restart), and the Phase 7 custom-app E2E (39).
+- The Phase 6 OpenTelemetry check was not re-run after the patch-level OpenTelemetry upgrade.
+
+Evidence (Git-ignored): `artifacts/e2e/demo/` contains `config-report.json`, `report.json`, `playwright.xml`, eight screenshots, and `security/` (`npm-audit.json`, `pip-audit.json`), with traces kept on failure. The worker-side callback refusal is a second safeguard and is not reached in E2E, because the API refuses first.
