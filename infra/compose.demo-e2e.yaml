@@ -1,0 +1,42 @@
+# Local E2E profile for the public demo. Layer on compose.yaml + compose.demo.yaml with
+# `-p automiq-demo --env-file .env.demo-e2e.local` (see docs/deploy-demo.md). It swaps
+# ACME for a synthetic certificate and Google for a synthetic OIDC provider.
+services:
+  migrate:
+    env_file: !override ["../.env.demo-e2e.local"]
+
+  api:
+    env_file: !override ["../.env.demo-e2e.local"]
+    environment:
+      # Trust only the synthetic certificate for the fake OIDC provider.
+      SSL_CERT_FILE: /certs/site.crt
+    volumes:
+      - ../artifacts/e2e/demo/tls:/certs:ro
+
+  worker:
+    env_file: !override ["../.env.demo-e2e.local"]
+
+  caddy:
+    volumes:
+      - ../artifacts/e2e/demo/tls:/certs:ro
+
+  fake-oidc:
+    build: { context: .., dockerfile: services/orchestrator/Dockerfile }
+    command: ["uv", "run", "--frozen", "--no-dev", "python", "/app/scripts/fake_oidc_provider.py"]
+    environment:
+      FAKE_OIDC_ISSUER: ${OIDC_ISSUER}
+      FAKE_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
+      FAKE_OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      FAKE_OIDC_REDIRECT_URI: ${API_PUBLIC_URL}/auth/callback
+    ports: ["127.0.0.1:9443:9443"]
+    networks:
+      default:
+        aliases: ["auth.automiq.test"]
+    volumes:
+      - ../scripts/fake_oidc_provider.py:/app/scripts/fake_oidc_provider.py:ro
+      - ../artifacts/e2e/demo/tls:/certs:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('localhost',9443),2); s.close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

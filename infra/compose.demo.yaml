@@ -1,0 +1,59 @@
+# Public portfolio demo overlay. Use with infra/compose.yaml and a .env based on
+# .env.demo.example (APP_ENV=demo). Only Caddy publishes ports; every other service is
+# reachable on the private Compose network only. See docs/deploy-demo.md.
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+
+  temporal:
+    ports: !reset []
+    restart: unless-stopped
+
+  # Operator-only UI; start it with `--profile ops` and reach it through an SSH tunnel.
+  temporal-ui:
+    profiles: ["ops"]
+    ports: !override ["127.0.0.1:8080:8080"]
+
+  migrate:
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    env_file: ../.env
+    command: ["uv", "run", "--frozen", "--no-dev", "alembic", "-c", "alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    ports: !reset []
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    restart: unless-stopped
+
+  web:
+    ports: !reset []
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    environment:
+      AUTOMIQ_DOMAIN: ${AUTOMIQ_DOMAIN:?Set AUTOMIQ_DOMAIN to the public hostname}
+      CADDY_TLS: ${CADDY_TLS:?Set CADDY_TLS to your ACME contact email}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile.demo:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

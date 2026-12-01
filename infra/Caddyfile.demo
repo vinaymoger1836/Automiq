@@ -1,0 +1,27 @@
+# Public portfolio demo edge. Only the web app is reachable; it proxies /auth and /api/v1
+# to the private API. AUTOMIQ_DOMAIN is the public hostname. CADDY_TLS is your ACME
+# contact email for automatic Let's Encrypt certificates (the E2E overlay passes a
+# synthetic certificate and key path instead).
+{$AUTOMIQ_DOMAIN} {
+	tls {$CADDY_TLS}
+
+	request_body {
+		max_size 1MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+	}
+
+	# The web app does not serve these, but keep API internals explicitly closed at the edge.
+	@internal path /internal/* /health/* /docs* /openapi.json /redoc*
+	respond @internal 404
+
+	reverse_proxy web:3000
+}

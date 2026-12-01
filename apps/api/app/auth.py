@@ -178,7 +178,8 @@ async def oidc_callback(request: Request, db: Db) -> Response:
     request.session["csrf_token"] = secrets.token_urlsafe(32)
     from starlette.responses import RedirectResponse
 
-    return RedirectResponse(settings.web_origin, status_code=303)
+    # Sign-in starts from the studio, so return the visitor there.
+    return RedirectResponse(f"{settings.web_origin.rstrip('/')}/studio", status_code=303)
 
 
 @router.post("/logout")

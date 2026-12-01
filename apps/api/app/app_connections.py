@@ -57,8 +57,6 @@ class ConnectionCreate(BaseModel):
         validate_event_types(self.outbound_schemas)
         if not self.inbound_schemas and not self.outbound_schemas:
             raise ValueError("At least one event type is required")
-        if get_settings().is_demo and (self.callback_url or self.outbound_schemas):
-            raise ValueError("Outbound app callbacks are disabled in the public demo")
         if self.outbound_schemas and not self.callback_url:
             raise ValueError("Outbound events need a callback URL")
         self.callback_url = validate_callback_url(
@@ -148,6 +146,11 @@ async def create_connection(
     await membership(db, ws, user, "manage")
     if not body.display_name.strip():
         raise HTTPException(status_code=422, detail="Connection name is required")
+    if get_settings().is_demo and (body.callback_url or body.outbound_schemas):
+        # The public demo never sends real outbound requests; the worker also refuses.
+        raise HTTPException(
+            status_code=403, detail="Outbound app callbacks are disabled in the public demo"
+        )
     inbound_secret = secrets.token_urlsafe(32)
     outbound_secret = secrets.token_urlsafe(32)
     connection_id = uuid.uuid4()

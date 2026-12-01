@@ -104,7 +104,9 @@ class Settings(BaseSettings):
         if self.integration_provider_mode not in {"real", "fake"} or (
             self.integration_provider_mode == "fake" and not self.allows_fake_providers
         ):
-            raise ValueError("Fake integration providers require a local, test, or demo environment")
+            raise ValueError(
+                "Fake integration providers require a local, test, or demo environment"
+            )
         if self.integration_fake_rate_limit_first and self.integration_provider_mode != "fake":
             raise ValueError("Fake rate limiting requires a fake provider")
         if self.is_public and (
