@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `APP_ENV=demo` for a public portfolio deployment: Caddy HTTPS, Google OIDC, private services, simulated providers only, refused outbound callbacks, and startup checks for unsafe configuration. OIDC sign-in now returns to the studio.
 - Added a browser acceptance flow for the final demo checklist. Run inspection now shows agent token counts instead of redacting them as credentials.
 - Added bounded app-event and GitHub PR merge wait nodes with editor controls and a verified synthetic task auto-close flow.
 - Added local workspace sign-in, role-aware workflow management, graph validation, immutable publishing, and audit records.

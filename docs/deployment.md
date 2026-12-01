@@ -2,6 +2,8 @@
 
 This is an operator guide for adapting the local Compose topology; the repository has no verified production deployment. The [architecture diagram](../architecture.md#2-high-level-architecture), [ADRs](adr), [threat review](threat-model.md), and [Phase 6 measurements](phase6.md) describe the boundaries and observed behavior.
 
+For a public portfolio demo with simulated providers, use the [demo deployment guide](deploy-demo.md) instead.
+
 ## Local setup
 
 Use the root [README](../README.md#start-locally) to install Node 22+, Python 3.12, uv, and Docker Compose; copy the sanitized `.env.example` to ignored `.env`; start Compose; and apply Alembic migrations. The [Phase 4 guide](phase4.md) describes the ignored fake-provider configuration. Use that profile for the demo and E2E suite. Never use the synthetic identity endpoint in a public deployment.

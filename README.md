@@ -63,11 +63,15 @@ The [Phase 6 guide](docs/phase6.md) covers metrics and traces, run admission lim
 
 ### Custom app connections
 
-Workspace owners can register custom apps with signed CloudEvents 1.0 event types and an optional HTTPS callback endpoint. Published workflows use a custom app event trigger and a signed callback action. Adding a standards-compliant app uses connection and workflow configuration; it does not require an app-specific Automiq connector. Start with the [custom app connection guide](docs/connect-custom-app.md) for setup and sample signing code. The [Phase 7 notes](docs/phase7.md) cover the local E2E setup and verification. PR merge tracking and durable event correlation are the next implementation slice.
+Workspace owners can register custom apps with signed CloudEvents 1.0 event types and an optional HTTPS callback endpoint. Published workflows use a custom app event trigger and a signed callback action. Adding a standards-compliant app uses connection and workflow configuration; it does not require an app-specific Automiq connector. Start with the [custom app connection guide](docs/connect-custom-app.md) for setup and sample signing code. The [Phase 7 notes](docs/phase7.md) cover the local E2E setup and verification. Wait nodes can also pause a run until a correlated app event arrives or a GitHub pull request is merged.
 
 ### Zoho Projects
 
-Workspace owners can add a Zoho Projects integration and use a workflow action to update a task status in one configured project. The connector supports US, EU, and India data centers and refreshes OAuth access tokens in the worker. Zoho task webhooks can enter through an app-side bridge and the standard signed custom-app connection. See the [Zoho Projects setup and E2E guide](docs/zoho-projects.md). The PR-merge wait needed to close a task after a later merge is still pending.
+Workspace owners can add a Zoho Projects integration and use a workflow action to update a task status in one configured project. The connector supports US, EU, and India data centers and refreshes OAuth access tokens in the worker. Zoho task webhooks can enter through an app-side bridge and the standard signed custom-app connection. See the [Zoho Projects setup and E2E guide](docs/zoho-projects.md). A PR-merge wait node can close the task after a later merge.
+
+### Public portfolio demo
+
+`APP_ENV=demo` runs a public demo behind Caddy HTTPS with Google sign-in. Production security settings stay on, while GitHub, Slack, and the AI model are always simulated and outbound callbacks are refused. Follow the [demo deployment guide](docs/deploy-demo.md) for a free Oracle Cloud ARM VM, configuration checks, operations, and the local E2E profile.
 
 ## Current boundaries
 
