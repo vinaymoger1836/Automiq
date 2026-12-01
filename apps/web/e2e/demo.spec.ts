@@ -79,7 +79,9 @@ test("public demo: HTTPS edge, SSO only, secure session, simulated providers", a
     await page.getByLabel("Create a workflow").fill("Demo triage");
     await page.getByRole("button", { name: "Create workflow" }).click();
     await expect(page.getByRole("heading", { name: "Demo triage" })).toBeVisible();
+    await expect(page.locator(".react-flow__node")).toHaveCount(2);
     await page.getByRole("button", { name: /AI agent Bounded classification/ }).click();
+    await expect(page.locator('.react-flow__node[data-id="agent_1"]')).toHaveCount(1);
     await page.getByRole("button", { name: "Remove connection start to end" }).click();
     for (const [source, target] of [["start", "agent_1"], ["agent_1", "end"]]) {
       await page.getByRole("combobox", { name: "From node" }).selectOption(source);
