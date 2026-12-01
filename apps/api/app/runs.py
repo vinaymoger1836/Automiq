@@ -78,12 +78,22 @@ class RunSummary(BaseModel):
     created_at: datetime
 
 
+# Agent usage counters contain "token" in their names but are not credentials. Only
+# plain integers under these exact keys are shown; any other value type stays redacted.
+USAGE_COUNT_KEYS = frozenset({"input_tokens", "output_tokens", "total_tokens"})
+
+
+def is_usage_count(key: str, item: Any) -> bool:
+    return key in USAGE_COUNT_KEYS and isinstance(item, int) and not isinstance(item, bool)
+
+
 def redact(value: Any) -> Any:
     if isinstance(value, dict):
         return {
             key: (
                 "[redacted]"
-                if any(
+                if not is_usage_count(key, item)
+                and any(
                     word in key.lower()
                     for word in ("secret", "token", "password", "credential", "authorization")
                 )

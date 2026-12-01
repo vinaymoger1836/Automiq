@@ -38,7 +38,7 @@ test("demo acceptance: drawn issue triage, dedupe, inspection, and version pinni
   const secret = `local-only-acceptance-${randomUUID()}`;
   await test.step("add synthetic integrations", async () => {
     await page.getByLabel("Provider").selectOption("github");
-    await page.getByLabel("Name", { exact: true }).fill("Synthetic GitHub");
+    await page.locator("#integration-name").fill("Synthetic GitHub");
     await page.getByLabel("Repository").fill("synthetic/repo");
     await page.getByLabel("Webhook secret").fill(secret);
     await page.getByLabel("GitHub token").fill("local-only-acceptance-github-token");
@@ -46,7 +46,7 @@ test("demo acceptance: drawn issue triage, dedupe, inspection, and version pinni
     await expect(page.getByText("Integration saved.")).toBeVisible();
     await expect(page.getByLabel("GitHub token")).toHaveValue("");
     await page.getByLabel("Provider").selectOption("slack");
-    await page.getByLabel("Name", { exact: true }).fill("Synthetic Slack");
+    await page.locator("#integration-name").fill("Synthetic Slack");
     await page.getByLabel("Slack bot token").fill("local-only-acceptance-slack-token");
     await page.getByRole("button", { name: "Save integration" }).click();
     await expect(page.getByText("Synthetic Slack")).toBeVisible();
@@ -64,29 +64,30 @@ test("demo acceptance: drawn issue triage, dedupe, inspection, and version pinni
     await page.getByLabel("Approval request").fill("Critical issue alert");
     await page.getByLabel("Timeout (seconds)").fill("600");
     await page.getByRole("button", { name: /Slack message Notify a channel/ }).click();
-    await page.getByLabel("Integration", { exact: true }).selectOption({ label: "Synthetic Slack" });
-    await page.getByLabel("Message").fill("Critical issue triaged (v1).");
+    await page.locator("#action-integration").selectOption({ label: "Synthetic Slack" });
+    await page.locator("#slack-text").fill("Critical issue triaged (v1).");
+    await page.getByRole("button", { name: /End Finish a path/ }).click();
 
     await page.getByRole("button", { name: "Remove connection start to end" }).click();
     await connect(page, "start", "agent_1");
     await connect(page, "agent_1", "route_1");
     await connect(page, "route_1", "approval_1", "true");
-    await connect(page, "route_1", "end", "false");
+    await connect(page, "route_1", "end_1", "false");
     await connect(page, "approval_1", "action_1");
     await connect(page, "action_1", "end");
     await expect(page.locator(".connection-list > span")).toHaveCount(6);
-    await expect(page.locator(".react-flow__node")).toHaveCount(6);
+    await expect(page.locator(".react-flow__node")).toHaveCount(7);
 
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText(/Draft saved at revision/)).toBeVisible();
-    await page.getByRole("button", { name: /Publish/ }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     await page.getByRole("button", { name: "Confirm publish" }).click();
     await expect(page.getByText("Version 1 published.")).toBeVisible();
   });
 
   let webhookPath = "";
   await test.step("bind signed webhook", async () => {
-    await page.getByLabel("GitHub integration").selectOption({ label: "Synthetic GitHub" });
+    await page.locator("#trigger-integration").selectOption({ label: "Synthetic GitHub" });
     await page.getByRole("button", { name: "Create webhook" }).click();
     await expect(page.getByText("GitHub webhook is ready.")).toBeVisible();
     const url = await page.locator(".webhook-path").first().textContent();
@@ -135,18 +136,24 @@ test("demo acceptance: drawn issue triage, dedupe, inspection, and version pinni
   });
 
   await test.step("inspect state, attempts, redacted output, timeline, and agent metrics", async () => {
-    for (const node of ["start", "agent_1", "route_1", "approval_1", "action_1"]) {
-      await expect(page.locator(".run-steps article").filter({ hasText: node }).first()).toContainText(/Attempt \d+ · succeeded/);
+    const steps = page.locator(".run-steps article");
+    for (const node of ["start", "agent_1", "route_1", "approval_1"]) {
+      await expect(steps.filter({ hasText: node }).filter({ hasText: "Attempt 1 · succeeded" })).toHaveCount(1);
     }
+    // The fake Slack adapter returns one 429 first, so the retry is visible as two attempts.
+    await expect(steps.filter({ hasText: "action_1" }).filter({ hasText: "Attempt 1 · failed" })).toHaveCount(1);
+    await expect(steps.filter({ hasText: "action_1" }).filter({ hasText: "Attempt 2 · succeeded" })).toHaveCount(1);
     await inspectNode(page, "agent_1");
     const attempt = page.locator(".inspector-attempt").first();
     await expect(attempt).toContainText("Attempt 1 · succeeded");
     const output = attempt.locator("pre");
     await expect(output).toContainText('"severity": "critical"');
-    await expect(output).toContainText('"input_tokens"');
-    await expect(output).toContainText('"output_tokens"');
-    await expect(output).toContainText('"cost_microusd"');
-    await expect(output).toContainText('"tool_calls"');
+    // Usage metrics must be visible numbers, not swallowed by credential redaction.
+    await expect(output).toContainText(/"input_tokens": \d+/);
+    await expect(output).toContainText(/"output_tokens": \d+/);
+    await expect(output).toContainText(/"cost_microusd": \d+/);
+    await expect(output).toContainText(/"tool_calls": \d+/);
+    await expect(output).not.toContainText("[redacted]");
     await expect(page.getByText(injection)).toHaveCount(0);
     expect(await page.content()).not.toContain("local-only-acceptance");
     const timeline = page.locator(".timeline li");
@@ -169,10 +176,10 @@ test("demo acceptance: drawn issue triage, dedupe, inspection, and version pinni
 
   await test.step("publish v2 and confirm the v1 run stays pinned", async () => {
     await inspectNode(page, "action_1");
-    await page.getByLabel("Message").fill("Critical issue triaged (v2).");
+    await page.locator("#slack-text").fill("Critical issue triaged (v2).");
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText(/Draft saved at revision/)).toBeVisible();
-    await page.getByRole("button", { name: /Publish/ }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     await page.getByRole("button", { name: "Confirm publish" }).click();
     await expect(page.getByText("Version 2 published.")).toBeVisible();
     await expect(page.locator(".heading-meta")).toContainText("Published v2");

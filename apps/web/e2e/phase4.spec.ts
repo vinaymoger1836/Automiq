@@ -20,7 +20,7 @@ test("owner configures a signed issue workflow and sees its run", async ({ page 
 
   const secret = `local-only-ui-${randomUUID()}`;
   await page.getByLabel("Provider").selectOption("github");
-  await page.getByLabel("Name", { exact: true }).fill("Synthetic GitHub");
+  await page.locator("#integration-name").fill("Synthetic GitHub");
   await page.getByLabel("Repository").fill("synthetic/repo");
   await page.getByLabel("Webhook secret").fill(secret);
   await page.getByLabel("GitHub token").fill("local-only-ui-github-token");
@@ -28,7 +28,7 @@ test("owner configures a signed issue workflow and sees its run", async ({ page 
   await expect(page.getByText("Integration saved.")).toBeVisible();
   await expect(page.getByLabel("GitHub token")).toHaveValue("");
   await page.getByLabel("Provider").selectOption("slack");
-  await page.getByLabel("Name", { exact: true }).fill("Synthetic Slack");
+  await page.locator("#integration-name").fill("Synthetic Slack");
   await page.getByLabel("Slack bot token").fill("local-only-ui-slack-token");
   await page.getByRole("button", { name: "Save integration" }).click();
   await expect(page.getByText("Synthetic Slack")).toBeVisible();
@@ -82,7 +82,7 @@ test("owner configures a signed issue workflow and sees its run", async ({ page 
       await expect(page.getByRole("heading", { name: "Integrations & triggers" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (width === 375 || width === 1280) {
-        await page.locator(".integration-section").screenshot({ path: resolve(evidenceDir, `${theme}-${width}-integrations.png`) });
+        await page.locator('section[aria-labelledby="integration-title"]').screenshot({ path: resolve(evidenceDir, `${theme}-${width}-integrations.png`) });
       }
     }
   }

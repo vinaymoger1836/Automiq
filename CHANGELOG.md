@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a browser acceptance flow for the final demo checklist. Run inspection now shows agent token counts instead of redacting them as credentials.
 - Added bounded app-event and GitHub PR merge wait nodes with editor controls and a verified synthetic task auto-close flow.
 - Added local workspace sign-in, role-aware workflow management, graph validation, immutable publishing, and audit records.
 - Added durable manual runs through a PostgreSQL outbox and Temporal worker, with retry, deadline, event history, and viewer-redacted inspection.
