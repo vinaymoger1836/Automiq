@@ -64,7 +64,7 @@ footer a { color: inherit; }
 .tour h2 { margin-bottom: 24px; }
 .tour-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 0 28px; padding: 0; list-style: none; }
 .tour-steps li { padding: 23px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.tour-steps h3 { margin: 22px 0 8px; font-size: 17px; letter-spacing: -.03em; }
+.tour-steps h3 { margin: 22px 0 8px; font-size: 17px; font-weight: 700; letter-spacing: -.03em; }
 .tour-steps p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .tour-steps strong { color: var(--text); }
 .doc { max-width: 900px; padding: clamp(48px, 7vw, 96px) 0 80px; line-height: 1.7; }
@@ -89,7 +89,7 @@ footer a { color: inherit; }
 .lifecycle li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); }
 .lifecycle li:last-child { border-bottom: 1px solid var(--line); }
 .lifecycle-index { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--good-bg); color: var(--good); font-size: 13px; font-weight: 750; }
-.lifecycle h3 { margin: 0 0 2px; font-size: 17px; letter-spacing: -.02em; }
+.lifecycle h3 { margin: 0 0 2px; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
 .lifecycle p, .doc-list li { margin: 0; color: var(--muted); font-size: 15px; }
 .doc-list { margin: 20px 0 0; padding-left: 20px; list-style: disc; }
 .doc-list li + li { margin-top: 12px; }

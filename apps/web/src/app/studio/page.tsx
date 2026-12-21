@@ -48,17 +48,17 @@ const starterGraph: Graph = {
 // critical incident waits for a human before the (simulated) paging action runs.
 const triageSample = '{"title": "Production outage in checkout"}';
 function triageGraph(): Graph {
-  const agent = newNode("agent", { schema_version: "1.0", nodes: [], edges: [] }, { x: 330, y: 180 });
+  const agent = newNode("agent", { schema_version: "1.0", nodes: [], edges: [] }, { x: 300, y: 180 });
   return {
     schema_version: "1.0",
     nodes: [
       { id: "start", type: "trigger.manual", config: {}, position: { x: 80, y: 180 } },
       { ...agent, config: { ...agent.config, instructions: "Classify the incident title as critical or normal." } },
-      { id: "route_1", type: "condition", config: { expression: { path: "steps.agent_1.output.severity", operator: "eq", value: "critical" } }, position: { x: 580, y: 180 } },
-      { id: "approval_1", type: "approval", config: { title: "Page the on-call engineer?", timeout_seconds: 600 }, position: { x: 830, y: 180 } },
-      { id: "action_1", type: "action.http", config: { operation: "mock", mock_output: { paged: true } }, position: { x: 1080, y: 180 } },
-      { id: "end", type: "end", config: {}, position: { x: 1330, y: 180 } },
-      { id: "end_1", type: "end", config: {}, position: { x: 580, y: 380 } },
+      { id: "route_1", type: "condition", config: { expression: { path: "steps.agent_1.output.severity", operator: "eq", value: "critical" } }, position: { x: 520, y: 180 } },
+      { id: "approval_1", type: "approval", config: { title: "Page the on-call engineer?", timeout_seconds: 600 }, position: { x: 740, y: 180 } },
+      { id: "action_1", type: "action.http", config: { operation: "mock", mock_output: { paged: true } }, position: { x: 960, y: 180 } },
+      { id: "end", type: "end", config: {}, position: { x: 1180, y: 180 } },
+      { id: "end_1", type: "end", config: {}, position: { x: 520, y: 360 } },
     ],
     edges: [
       { source: "start", target: "agent_1" },
