@@ -136,7 +136,9 @@ Pop-Location
 docker compose @f down       # add -v to discard the E2E volumes
 ```
 
-Host ports 80, 443, and 9443 must be free.
+Host ports 80, 443, and 9443 must be free. The synthetic certificate is valid for two days. After that, OIDC sign-in in this profile fails closed: the API refuses the expired certificate. Re-run `prepare_demo_e2e.py`, then `docker compose @f restart caddy api fake-oidc`.
+
+Measured memory on 2026-12-05, after one demo E2E run: about 770 MiB in total across postgres (192), temporal (182), worker (154), api (110), web (105), caddy (15), and redis (9). The test-only fake OIDC provider is excluded. Allow room for the operating system and image builds. A 2 GB VM needs swap, and a 6 GB or larger VM is comfortable.
 
 Observed on 2026-12-01 (Windows 11, Docker Engine 29.6.2, Compose 5.3.1, Python 3.12.10, Node.js 24.15.0, Playwright 1.64.0 Chromium, Caddy 2.10.2):
 
