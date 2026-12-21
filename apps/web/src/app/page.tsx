@@ -65,9 +65,22 @@ export default function Home() {
         <p>Design, publish, and follow durable automations from one workspace. {demoMode ? "This public demo simulates GitHub, Slack, and AI model calls, so you can try every workflow safely." : "Your local engine is ready for its first workflow."}</p>
         <div className="hero-actions">
           <a className="primary-link" href="/studio">Open workflow studio <span aria-hidden="true">↗</span></a>
-          <a className="phase-label" href="#health">VIEW SYSTEM STATUS <span aria-hidden="true">↗</span></a>
+          <a className="phase-label" href="/how-it-works">HOW IT WORKS <span aria-hidden="true">↗</span></a>
+          <a className="phase-label" href="#health">SYSTEM STATUS <span aria-hidden="true">↗</span></a>
         </div>
       </section>
+
+      {demoMode && <section className="tour" aria-labelledby="tour-title">
+        <div className="section-kicker">TRY THE DEMO</div>
+        <h2 id="tour-title">See it work in four steps</h2>
+        <ol className="tour-steps">
+          <li><span className="card-index" aria-hidden="true">01</span><h3>Sign in</h3><p>Open the studio and continue with Google. Only your account ID and verified email are stored.</p></li>
+          <li><span className="card-index" aria-hidden="true">02</span><h3>Create the starter</h3><p>Name a workspace, then a workflow. Keep the <strong>Incident triage</strong> starting point.</p></li>
+          <li><span className="card-index" aria-hidden="true">03</span><h3>Publish and run</h3><p>Publish version 1 and start a run with the sample incident. Titles mentioning an outage are classified critical.</p></li>
+          <li><span className="card-index" aria-hidden="true">04</span><h3>Approve and inspect</h3><p>Approve the paging request, then click any node to see its attempts, output, and token usage.</p></li>
+        </ol>
+        <a className="primary-link" href="/studio">Start in the studio <span aria-hidden="true">↗</span></a>
+      </section>}
 
       <section className="status-section" id="health" aria-labelledby="status-title">
         <div className="section-heading"><div><div className="section-kicker">ENVIRONMENT HEALTH</div><h2 id="status-title">System status</h2></div><button className="refresh-button" onClick={() => void refresh()} disabled={loading} type="button">↻ Refresh status</button></div>
@@ -80,7 +93,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer><span>AN ENGINE FOR WHAT&apos;S NEXT.</span><span>{demoMode ? "PUBLIC DEMO · V0.1" : "LOCAL ENVIRONMENT · V0.1"} · <a href="/privacy">PRIVACY</a></span></footer>
+      <footer><span>AN ENGINE FOR WHAT&apos;S NEXT.</span><span>{demoMode ? "PUBLIC DEMO · V0.1" : "LOCAL ENVIRONMENT · V0.1"} · <a href="/how-it-works">HOW IT WORKS</a> · <a href="/privacy">PRIVACY</a></span></footer>
     </main>
   );
 }
