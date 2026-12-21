@@ -72,7 +72,7 @@ nano .env
 
 Replace every placeholder:
 - Set `AUTOMIQ_DOMAIN` to your hostname, and set `WEB_ORIGIN` and `API_PUBLIC_URL` to `https://` followed by your hostname. They are the same URL, because the web app proxies `/auth` and `/api/v1`.
-- Set `CADDY_TLS` to your email address, which Let's Encrypt uses for certificate notices.
+- Set `CADDY_TLS` to a real email address, which Let's Encrypt uses for certificate notices. Let's Encrypt rejects placeholder domains such as `example.com`, and Caddy then cannot obtain a certificate, so HTTPS fails at the TLS handshake.
 - Put the same random password in `POSTGRES_PASSWORD` and inside `DATABASE_URL`.
 - Fill in the Google client ID and secret.
 
