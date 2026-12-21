@@ -80,7 +80,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer><span>AN ENGINE FOR WHAT&apos;S NEXT.</span><span>{demoMode ? "PUBLIC DEMO · V0.1" : "LOCAL ENVIRONMENT · V0.1"}</span></footer>
+      <footer><span>AN ENGINE FOR WHAT&apos;S NEXT.</span><span>{demoMode ? "PUBLIC DEMO · V0.1" : "LOCAL ENVIRONMENT · V0.1"} · <a href="/privacy">PRIVACY</a></span></footer>
     </main>
   );
 }

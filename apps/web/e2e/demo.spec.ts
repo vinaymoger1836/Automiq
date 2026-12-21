@@ -44,6 +44,15 @@ test("public demo: HTTPS edge, SSO only, secure session, simulated providers", a
     }
   });
 
+  await test.step("privacy notice is public and linked from the home page", async () => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "PRIVACY" }).click();
+    await page.waitForURL("https://demo.automiq.test/privacy");
+    await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
+    await expect(page.getByText("does not store your name or photo")).toBeVisible();
+    await captureThemes(page, "privacy", "Privacy notice");
+  });
+
   await test.step("only SSO sign-in is offered; local identities are closed", async () => {
     await page.goto("/studio");
     await expect(page.getByRole("link", { name: /Continue with SSO/ })).toBeVisible();
