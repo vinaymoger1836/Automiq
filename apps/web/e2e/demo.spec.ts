@@ -39,6 +39,8 @@ test("public demo: HTTPS edge, SSO only, secure session, simulated providers", a
     expect(headers["server"]).toBeUndefined();
     expect(headers["x-powered-by"]).toBeUndefined();
     await expect(page.getByText("WORKSPACE / PUBLIC DEMO")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "See it work in four steps" })).toBeVisible();
+    await expect(page.locator(".tour-steps li")).toHaveCount(4);
     for (const path of ["/internal/metrics", "/health/ready", "/docs", "/openapi.json"]) {
       expect((await page.goto(path))!.status(), path).toBe(404);
     }
@@ -51,6 +53,19 @@ test("public demo: HTTPS edge, SSO only, secure session, simulated providers", a
     await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
     await expect(page.getByText("does not store your name or photo")).toBeVisible();
     await captureThemes(page, "privacy", "Privacy notice");
+  });
+
+  await test.step("architecture guide is public and linked from the home page", async () => {
+    await page.goto("/");
+    await page.getByRole("link", { name: /HOW IT WORKS/ }).first().click();
+    await page.waitForURL("https://demo.automiq.test/how-it-works");
+    await expect(page.getByRole("heading", { name: "Durable workflows, bounded agents." })).toBeVisible();
+    for (const heading of ["Architecture", "Life of a run", "Reliability", "Security", "In this demo", "Stack"]) {
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    }
+    await expect(page.locator(".tier")).toHaveCount(5);
+    await expect(page.locator(".lifecycle li")).toHaveCount(9);
+    await captureThemes(page, "how-it-works", "Durable workflows, bounded agents.");
   });
 
   await test.step("only SSO sign-in is offered; local identities are closed", async () => {
@@ -82,33 +97,44 @@ test("public demo: HTTPS edge, SSO only, secure session, simulated providers", a
     expect(session!.sameSite).toBe("Lax");
   });
 
-  await test.step("simulated AI agent runs end to end", async () => {
+  await test.step("one-click Incident triage starter: critical path waits for approval", async () => {
     await page.getByLabel("New workspace").fill(`Visitor ${Date.now().toString(36)}`);
     await page.getByRole("button", { name: "Create workspace" }).click();
-    await page.getByLabel("Create a workflow").fill("Demo triage");
+    await expect(page.getByText(/keep the Incident triage starting point/)).toBeVisible();
+    await expect(page.getByRole("link", { name: /How Automiq works/ })).toBeVisible();
+    await expect(page.getByLabel("Starting point")).toHaveValue("triage");
+    await page.getByLabel("Create a workflow").fill("Incident triage");
     await page.getByRole("button", { name: "Create workflow" }).click();
-    await expect(page.getByRole("heading", { name: "Demo triage" })).toBeVisible();
-    await expect(page.locator(".react-flow__node")).toHaveCount(2);
-    await page.getByRole("button", { name: /AI agent Bounded classification/ }).click();
-    await expect(page.locator('.react-flow__node[data-id="agent_1"]')).toHaveCount(1);
-    await page.getByRole("button", { name: "Remove connection start to end" }).click();
-    for (const [source, target] of [["start", "agent_1"], ["agent_1", "end"]]) {
-      await page.getByRole("combobox", { name: "From node" }).selectOption(source);
-      await page.getByRole("combobox", { name: "To node" }).selectOption(target);
-      await page.getByRole("button", { name: "Connect nodes" }).click();
-    }
-    await page.getByRole("button", { name: "Save draft" }).click();
-    await expect(page.getByText(/Draft saved at revision/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Incident triage" })).toBeVisible();
+    await expect(page.locator(".react-flow__node")).toHaveCount(7);
+    await expect(page.locator(".connection-list > span")).toHaveCount(6);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await page.getByRole("button", { name: "Confirm publish" }).click();
     await expect(page.getByText("Version 1 published.")).toBeVisible();
-    await page.getByLabel("Manual trigger payload").fill('{"title":"Production outage"}');
+    await expect(page.getByLabel("Manual trigger payload")).toHaveValue('{"title": "Production outage in checkout"}');
     await page.getByRole("button", { name: /Start run/ }).click();
+    const request = page.locator(".approval-inbox li").filter({ hasText: "Page the on-call engineer?" });
+    await expect(request).toBeVisible({ timeout: 60000 });
+    await expect(page.getByRole("heading", { name: "Run in progress" })).toBeVisible();
+    await request.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Run completed" })).toBeVisible({ timeout: 60000 });
+    const steps = page.locator(".run-steps article");
+    await expect(steps.filter({ hasText: "action_1" }).filter({ hasText: "succeeded" })).toHaveCount(1);
+    await expect(steps.filter({ hasText: "end_1" }).filter({ hasText: "skipped" })).toHaveCount(1);
     await page.locator('.react-flow__node[data-id="agent_1"]').dispatchEvent("click");
     const output = page.locator(".inspector-attempt pre").first();
     await expect(output).toContainText('"severity": "critical"');
     await expect(output).toContainText(/"input_tokens": \d+/);
+  });
+
+  await test.step("normal incident skips the approval", async () => {
+    await page.getByLabel("Manual trigger payload").fill('{"title": "Typo on the pricing page"}');
+    await page.getByRole("button", { name: /Start run/ }).click();
+    // The previous run also shows "Run completed"; wait for a state only the new run can reach.
+    const steps = page.locator(".run-steps article");
+    await expect(steps.filter({ hasText: "end_1" }).filter({ hasText: "succeeded" })).toHaveCount(1, { timeout: 60000 });
+    await expect(page.getByRole("heading", { name: "Run completed" })).toBeVisible({ timeout: 60000 });
+    await expect(steps.filter({ hasText: "approval_1" }).filter({ hasText: "skipped" })).toHaveCount(1);
   });
 
   await test.step("outbound custom-app callbacks are refused", async () => {
@@ -126,6 +152,6 @@ test("public demo: HTTPS edge, SSO only, secure session, simulated providers", a
 
   await test.step("signed-in demo evidence", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    await captureThemes(page, "studio", "Demo triage");
+    await captureThemes(page, "studio", "Incident triage");
   });
 });
