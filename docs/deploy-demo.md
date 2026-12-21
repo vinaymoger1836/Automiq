@@ -1,6 +1,6 @@
 # Deploy the public portfolio demo
 
-This guide runs Automiq as a public demo on one free Oracle Cloud ARM VM. Caddy provides HTTPS and Google provides sign-in. Visitors sign in with a Google account and can build, publish, and run workflows. GitHub, Slack, and the AI model are always simulated, so visitors cannot cause real external effects or API costs.
+This guide runs Automiq as a public demo on one small ARM VM: AWS EC2 (used by the [live demo](https://automiq.duckdns.org)) or Oracle Cloud Always Free. Caddy provides HTTPS and Google provides sign-in. Visitors sign in with a Google account and can build, publish, and run workflows. GitHub, Slack, and the AI model are always simulated, so visitors cannot cause real external effects or API costs.
 
 `APP_ENV=demo` keeps the production protections. It requires HTTPS OIDC, HTTPS origins, a strong session secret, a metrics token, an encryption key, and a non-default database password. It disables local test identities and uses Secure, HttpOnly session cookies. It also refuses to start unless every provider is simulated and the real HTTP connector is off, and it rejects outbound custom-app callbacks. The API refuses unsafe configurations at startup.
 
@@ -18,11 +18,38 @@ Only Caddy publishes ports. The API, metrics endpoint, database, Redis, and Temp
 
 ## 1. Create the VM
 
+Choose one provider. Both use an ARM (aarch64) Ubuntu 24.04 VM, and every image in the stack supports ARM.
+
+The stack needs about 770 MiB once running (measured below), plus the operating system and room for image builds. On a VM with less than 4 GB of RAM, swap is required (see "Prepare the VM" below).
+
+### Option A: AWS EC2
+
+New AWS accounts can choose the **Free plan**: sign-up credits that last up to 6 months, after which you upgrade to a paid plan or the account closes. A Free plan account is not charged unless you upgrade. Check the current [AWS Free Tier terms](https://aws.amazon.com/free/terms). At on-demand prices, a t4g.small with a 30 GB disk and a public IPv4 address costs roughly US$18 a month once credits are gone.
+
+1. Create an AWS account and choose the **Free plan**. Pick a region near your visitors.
+2. **EC2 → Key pairs → Actions → Import key pair**, and upload your SSH public key.
+3. **EC2 → Launch instance**:
+   - **AMI:** Ubuntu Server 24.04 LTS, architecture **64-bit (Arm)**.
+   - **Instance type:** **t4g.small** (2 vCPU, 2 GB). It is free-tier eligible; larger types use credits faster.
+   - **Key pair:** the one you imported.
+   - **Security group:** SSH (22) from **My IP**; HTTP (80) and HTTPS (443) from anywhere. Custom UDP 443 from anywhere is optional and enables HTTP/3.
+   - **Storage:** **30 GiB gp3**. The default 8 GiB fills up during the first image build (`no space left on device`).
+4. **EC2 → Elastic IPs → Allocate**, then **Associate** it with the instance, so the IP survives stop and start. Release it if you delete the VM, because an unattached Elastic IP is billed.
+5. SSH in as `ubuntu`: `ssh -i <private-key> ubuntu@<elastic-ip>`. No OS firewall change is needed; the security group is the firewall.
+6. In **Billing → Budgets**, create a **zero spend** budget so any charge emails you.
+
+If your home IP changes, SSH stops working until you set the SSH rule back to **My IP**.
+
+If you launched with the 8 GiB default, grow the disk in place: **EC2 → Volumes → Modify volume** to 30 GiB, then on the VM run `sudo growpart /dev/nvme0n1 1` and `sudo resize2fs /dev/nvme0n1p1` (check the names with `lsblk`). If the disk is completely full, first free space with `docker builder prune -af` and `sudo apt clean`.
+
+### Option B: Oracle Cloud Always Free
+
 1. Create an [Oracle Cloud Free Tier](https://www.oracle.com/cloud/free/) account. Signup asks for a card for identity verification.
-2. Create a compute instance using **Ubuntu 24.04 (aarch64)** and shape **VM.Standard.A1.Flex**. Check the current [Always Free limits](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm): 2026 reports say the A1 allowance dropped from 4 OCPU / 24 GB to 2 OCPU / 12 GB. 2 OCPU / 12 GB is enough. Use a boot volume of at least 50 GB and add your SSH public key.
-3. Optional: reserve the public IP so it survives instance recreation.
-4. In the instance's VCN **security list**, add ingress rules from `0.0.0.0/0` for TCP 80 and TCP 443. UDP 443 is optional and enables HTTP/3.
-5. Oracle's Ubuntu images also block ports in the OS firewall. SSH in and run:
+2. Create a compute instance using **Ubuntu 24.04 (aarch64)** and shape **VM.Standard.A1.Flex**. Check the current [Always Free limits](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm): 2026 reports say the A1 allowance dropped from 4 OCPU / 24 GB to 2 OCPU / 12 GB. 1 OCPU / 6 GB is enough. Use a boot volume of at least 50 GB and add your SSH public key.
+3. A1 capacity is often exhausted ("Out of host capacity"), especially in regions with one availability domain. Retrying the create, for example by re-applying a Resource Manager stack on a timer, can eventually succeed. EC2 is the quicker path if you need the demo online now.
+4. Optional: reserve the public IP so it survives instance recreation.
+5. In the instance's VCN **security list**, add ingress rules from `0.0.0.0/0` for TCP 80 and TCP 443. UDP 443 is optional and enables HTTP/3.
+6. Oracle's Ubuntu images also block ports in the OS firewall. SSH in and run:
 
    ```bash
    sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
@@ -30,15 +57,32 @@ Only Caddy publishes ports. The API, metrics endpoint, database, Redis, and Temp
    sudo netfilter-persistent save
    ```
 
-6. Install Docker Engine and the Compose plugin by following [Docker's Ubuntu instructions](https://docs.docker.com/engine/install/ubuntu/). Then run `sudo usermod -aG docker $USER` and log in again.
-
 Oracle may reclaim Always Free instances that stay idle for long periods. Check Oracle's current idle-instance policy if the demo gets little traffic.
+
+### Prepare the VM (both providers)
+
+```bash
+sudo apt update && sudo apt -y upgrade
+# Swap: required below 4 GB of RAM, or image builds run out of memory
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+# Cap Docker log size so logs cannot fill the disk
+sudo mkdir -p /etc/docker
+echo '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}' | sudo tee /etc/docker/daemon.json
+```
+
+Then install Docker Engine and the Compose plugin by following [Docker's Ubuntu instructions](https://docs.docker.com/engine/install/ubuntu/). Run `sudo usermod -aG docker $USER` and log in again. `docker compose version` must report 2.24 or newer, because the demo overlay uses `!reset`.
 
 ## 2. Choose a hostname
 
-The simplest free option uses your VM's IP with dashes and `sslip.io`. For example, IP `203.0.113.10` becomes `203-0-113-10.sslip.io`, which resolves to that IP with no DNS setup.
+Use a hostname that does not change if you move the demo to another VM, because the Google redirect URI and any links you share depend on it.
 
-Google must accept the redirect URI in step 3. If Google rejects the sslip.io hostname, use a domain you own or a free dynamic-DNS subdomain with an A record pointing to the VM. Caddy works with any of them.
+- **Free dynamic DNS (recommended):** create a subdomain at a provider such as [DuckDNS](https://www.duckdns.org/) and point it at the VM's fixed IP. The live demo uses this. Treat the provider's update token as a secret; you do not need it on the server if you set the IP by hand.
+- **A domain you own:** add an A record pointing to the VM.
+- **No signup:** your IP with dashes and `sslip.io`, for example `203-0-113-10.sslip.io`. It changes whenever the IP changes.
+
+Confirm with `nslookup <your-hostname>` before starting Caddy.
 
 ## 3. Create the Google sign-in client
 
@@ -48,7 +92,7 @@ Google must accept the redirect URI in step 3. If Google rejects the sslip.io ho
    - an application home page: `https://<your-hostname>/`;
    - a privacy policy link: `https://<your-hostname>/privacy` (served by the web app);
    - `<your-hostname>` under **Authorized domains**.
-3. Publish the app. While the status is **Testing**, only listed test users can sign in.
+3. Publish the app. While the status is **Testing**, only listed test users can sign in. With only these basic scopes, publishing does not need Google's review. Do not upload an app logo: a logo requires brand verification, which needs proof of domain ownership. Without verification, Google's sign-in screen shows your hostname instead of the app name, which is fine for a demo.
 4. Under **Credentials**, create an **OAuth client ID** of type **Web application**. Add this authorized redirect URI:
 
    ```text
@@ -62,7 +106,7 @@ Automiq accepts a Google identity only when Google reports the email as verified
 ## 4. Configure the server
 
 ```bash
-git clone <your-repository-url> automiq && cd automiq
+git clone https://github.com/vinaymoger1836/Automiq.git automiq && cd automiq
 cp .env.demo.example .env
 chmod 600 .env
 openssl rand -hex 32     # use separate values for POSTGRES_PASSWORD, SESSION_SECRET, METRICS_TOKEN
@@ -82,7 +126,8 @@ Check the configuration before starting. This command prints `settings ok` or th
 
 ```bash
 C="docker compose --env-file .env -f infra/compose.yaml -f infra/compose.demo.yaml"
-$C build api
+tmux new -s build      # a dropped SSH session will not stop the build
+$C build api && $C build worker && $C build web   # one at a time on small VMs
 $C run --rm --no-deps api uv run --frozen --no-dev python -c "from app.config import get_settings; get_settings(); print('settings ok')"
 ```
 
@@ -93,7 +138,7 @@ $C up -d --build
 $C ps
 ```
 
-The first build takes several minutes on the ARM VM. Caddy obtains the certificate when the stack starts. Then check:
+The first build takes 15–30 minutes on a 2 vCPU VM. Caddy obtains the certificate within seconds of starting. If HTTPS fails at the TLS handshake, run `$C logs caddy` and look for the ACME error; a placeholder `CADDY_TLS` email and DNS that does not yet point at the VM are the usual causes. Then check:
 
 - `curl -sI https://<your-hostname> | grep -i strict-transport-security` shows HSTS.
 - `curl -s -o /dev/null -w '%{http_code}\n' https://<your-hostname>/internal/metrics` prints `404`.
@@ -112,7 +157,28 @@ The first build takes several minutes on the ARM VM. Caddy obtains the certifica
 | Temporal UI (operator only) | `$C --profile ops up -d temporal-ui`, then `ssh -L 8080:localhost:8080 <vm>` and open `http://localhost:8080` |
 | Reset all demo data | `$C down -v` (**deletes every volume, including the database**; back up first) |
 
-For a long-running demo, schedule the backup and the retention `--apply` command with `cron`. Copy backups off the VM if you need to keep them. The `.env` file is the only secret store, so keep a private copy of it somewhere safe: losing `INTEGRATION_ENCRYPTION_KEY` makes stored integration credentials unreadable.
+### Nightly backup and retention
+
+The privacy notice says run details are removed after 7 days and summaries after 14, so schedule the retention job together with a database backup:
+
+```bash
+cat > ~/automiq-maintenance.sh <<'SCRIPT'
+#!/usr/bin/env bash
+set -euo pipefail
+cd ~/automiq
+C="docker compose --env-file .env -f infra/compose.yaml -f infra/compose.demo.yaml"
+mkdir -p ~/backups
+$C exec -T postgres pg_dump -U automiq -Fc automiq > ~/backups/automiq-$(date +%F).dump
+find ~/backups -name 'automiq-*.dump' -mtime +7 -delete
+$C exec -T api uv run --frozen --no-dev python /app/scripts/cleanup_retention.py --apply --batch-size 5000
+echo "$(date -Is) maintenance ok"
+SCRIPT
+chmod +x ~/automiq-maintenance.sh && ~/automiq-maintenance.sh
+```
+
+Then add `30 21 * * * /home/ubuntu/automiq-maintenance.sh >> /home/ubuntu/maintenance.log 2>&1` with `crontab -e`. Cron uses the VM clock, normally UTC. Restore a backup with `$C exec -T postgres pg_restore -U automiq -d automiq --clean --if-exists < ~/backups/<file>.dump`.
+
+Backups on the VM do not survive losing the VM, so copy one off it now and then with `scp`. The `.env` file is the only secret store, so keep a private copy of it somewhere safe: losing `INTEGRATION_ENCRYPTION_KEY` makes stored integration credentials unreadable.
 
 ## Limits and known risks
 

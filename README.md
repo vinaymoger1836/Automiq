@@ -73,7 +73,7 @@ Workspace owners can add a Zoho Projects integration and use a workflow action t
 
 ### Public portfolio demo
 
-`APP_ENV=demo` runs a public demo behind Caddy HTTPS with Google sign-in. Production security settings stay on, while GitHub, Slack, and the AI model are always simulated and outbound callbacks are refused. Follow the [demo deployment guide](docs/deploy-demo.md) for a free Oracle Cloud ARM VM, configuration checks, operations, and the local E2E profile.
+`APP_ENV=demo` runs a public demo behind Caddy HTTPS with Google sign-in. Production security settings stay on, while GitHub, Slack, and the AI model are always simulated and outbound callbacks are refused. The [live demo](https://automiq.duckdns.org) runs this profile on a single AWS EC2 t4g.small (ARM) instance. Follow the [demo deployment guide](docs/deploy-demo.md) to deploy it on AWS EC2 or Oracle Cloud Always Free, with configuration checks, backups, operations, and the local E2E profile.
 
 ## Current boundaries
 
