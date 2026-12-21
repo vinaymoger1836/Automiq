@@ -44,6 +44,10 @@ Google must accept the redirect URI in step 3. If Google rejects the sslip.io ho
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project.
 2. Open the OAuth consent screen (Google Auth Platform). Choose **External**, set the app name and support email, and keep only the `openid`, `email`, and `profile` scopes.
+   Google will not publish the app until **Branding** also has:
+   - an application home page: `https://<your-hostname>/`;
+   - a privacy policy link: `https://<your-hostname>/privacy` (served by the web app);
+   - `<your-hostname>` under **Authorized domains**.
 3. Publish the app. While the status is **Testing**, only listed test users can sign in.
 4. Under **Credentials**, create an **OAuth client ID** of type **Web application**. Add this authorized redirect URI:
 

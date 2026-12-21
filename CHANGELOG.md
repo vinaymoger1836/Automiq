@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a public `/privacy` notice, linked from the home page, for the Google sign-in consent screen.
 - Added `APP_ENV=demo` for a public portfolio deployment: Caddy HTTPS, Google OIDC, private services, simulated providers only, refused outbound callbacks, and startup checks for unsafe configuration. OIDC sign-in now returns to the studio.
 - Security: upgraded Next.js to 16.4.6 and authlib to 1.9.10 (plus certifi, joserfc, OpenTelemetry, and dev tooling) to clear published advisories; removed the unused `zod` dependency.
 - Added a browser acceptance flow for the final demo checklist. Run inspection now shows agent token counts instead of redacting them as credentials.
