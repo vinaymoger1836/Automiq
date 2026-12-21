@@ -98,7 +98,7 @@ The first build takes several minutes on the ARM VM. Caddy obtains the certifica
 - `curl -sI https://<your-hostname> | grep -i strict-transport-security` shows HSTS.
 - `curl -s -o /dev/null -w '%{http_code}\n' https://<your-hostname>/internal/metrics` prints `404`.
 - Open `https://<your-hostname>/studio`. The **Public demo** banner appears and only **Continue with SSO** is offered.
-- Sign in with Google, create a workspace, and choose **Manual → mock action → end** as the starting point. Publish and run it.
+- Sign in with Google, create a workspace and a workflow with the default **Incident triage** starting point. Publish it, start a run with the sample incident, and approve the request.
 
 ## 6. Operate
 
@@ -156,6 +156,11 @@ Observed on 2026-12-01 (Windows 11, Docker Engine 29.6.2, Compose 5.3.1, Python 
   - refusal of an outbound app callback.
 
   Light and dark themes showed no horizontal overflow at 375, 768, 1280, and 1440 px; the 375 and 1280 px screenshots were reviewed.
+- Observed on 2026-12-21 after adding the guided demo path: `playwright.demo.config.ts` passed (1 scenario) and additionally covers:
+  - the home page four-step guide and the public `/how-it-works` and `/privacy` pages, with no horizontal overflow in either theme at 375, 768, 1280, and 1440 px;
+  - the *Incident triage* starter selected by default, creating 7 nodes and 6 connections;
+  - a critical incident waiting for approval, then completing with the normal branch skipped;
+  - a normal incident completing without approval.
 - Dependency scans before deployment found critical Next.js advisories for versions 16.0.0–16.4.4. One of them covers self-hosted apps that forward fetched responses, which is the web proxy pattern used here. They also found eight `authlib` advisories affecting the OIDC client. The following changes fixed them:
   - Next.js upgraded to 16.4.6;
   - non-breaking `npm audit fix` updates applied;

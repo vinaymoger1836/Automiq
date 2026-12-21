@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a guided demo path: an *Incident triage* starter (AI agent → condition → approval → action) with a prefilled sample incident, a four-step guide on the home page, and a public `/how-it-works` page covering architecture, the run lifecycle, reliability, and security.
 - Added a public `/privacy` notice, linked from the home page, for the Google sign-in consent screen.
 - Added `APP_ENV=demo` for a public portfolio deployment: Caddy HTTPS, Google OIDC, private services, simulated providers only, refused outbound callbacks, and startup checks for unsafe configuration. OIDC sign-in now returns to the studio.
 - Security: upgraded Next.js to 16.4.6 and authlib to 1.9.10 (plus certifi, joserfc, OpenTelemetry, and dev tooling) to clear published advisories; removed the unused `zod` dependency.
