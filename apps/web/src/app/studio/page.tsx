@@ -44,6 +44,34 @@ const starterGraph: Graph = {
   edges: [{ source: "start", target: "action_1" }, { source: "action_1", target: "end" }],
 };
 
+// Showcase starter: an AI agent classifies the incident, a condition routes it, and a
+// critical incident waits for a human before the (simulated) paging action runs.
+const triageSample = '{"title": "Production outage in checkout"}';
+function triageGraph(): Graph {
+  const agent = newNode("agent", { schema_version: "1.0", nodes: [], edges: [] }, { x: 330, y: 180 });
+  return {
+    schema_version: "1.0",
+    nodes: [
+      { id: "start", type: "trigger.manual", config: {}, position: { x: 80, y: 180 } },
+      { ...agent, config: { ...agent.config, instructions: "Classify the incident title as critical or normal." } },
+      { id: "route_1", type: "condition", config: { expression: { path: "steps.agent_1.output.severity", operator: "eq", value: "critical" } }, position: { x: 580, y: 180 } },
+      { id: "approval_1", type: "approval", config: { title: "Page the on-call engineer?", timeout_seconds: 600 }, position: { x: 830, y: 180 } },
+      { id: "action_1", type: "action.http", config: { operation: "mock", mock_output: { paged: true } }, position: { x: 1080, y: 180 } },
+      { id: "end", type: "end", config: {}, position: { x: 1330, y: 180 } },
+      { id: "end_1", type: "end", config: {}, position: { x: 580, y: 380 } },
+    ],
+    edges: [
+      { source: "start", target: "agent_1" },
+      { source: "agent_1", target: "route_1" },
+      { source: "route_1", target: "approval_1", source_handle: "true" },
+      { source: "route_1", target: "end_1", source_handle: "false" },
+      { source: "approval_1", target: "action_1" },
+      { source: "action_1", target: "end" },
+    ],
+  };
+}
+type WorkflowTemplate = "blank" | "starter" | "triage";
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong";
 }
@@ -84,7 +112,7 @@ export default function StudioPage() {
   const [busy, setBusy] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("");
   const [workflowName, setWorkflowName] = useState("");
-  const [workflowTemplate, setWorkflowTemplate] = useState<"blank" | "starter">("blank");
+  const [workflowTemplate, setWorkflowTemplate] = useState<WorkflowTemplate>("blank");
   const [members, setMembers] = useState<Member[]>([]);
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [appConnections, setAppConnections] = useState<AppConnection[]>([]);
@@ -148,7 +176,7 @@ export default function StudioPage() {
   useEffect(() => {
     setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
     void loadMe();
-    void api<{ dev_identity: boolean; demo?: boolean }>("/auth/modes").then((modes) => { setDevIdentity(modes.dev_identity); setDemoMode(modes.demo === true); }).catch(() => {});
+    void api<{ dev_identity: boolean; demo?: boolean }>("/auth/modes").then((modes) => { setDevIdentity(modes.dev_identity); setDemoMode(modes.demo === true); if (modes.demo === true) { setWorkflowTemplate("triage"); setRunInput(triageSample); } }).catch(() => {});
   }, [loadMe]);
 
   const openWorkflow = useCallback(async (ws: string, id: string) => {
@@ -370,12 +398,16 @@ export default function StudioPage() {
     if (!workspaceId || !me) return;
     const created = await api<Workflow>(pathFor(workspaceId), { method: "POST",
       body: JSON.stringify({ name: workflowName.trim() }) }, me.csrf_token);
-    const workflow = workflowTemplate === "starter" ? await api<Workflow>(`${pathFor(workspaceId, created.id)}/draft`, {
-      method: "PUT", body: JSON.stringify({ revision: created.draft_revision, graph: starterGraph }),
+    const template = workflowTemplate;
+    const starter = template === "triage" ? triageGraph() : template === "starter" ? starterGraph : null;
+    const workflow = starter ? await api<Workflow>(`${pathFor(workspaceId, created.id)}/draft`, {
+      method: "PUT", body: JSON.stringify({ revision: created.draft_revision, graph: starter }),
     }, me.csrf_token) : created;
-    setWorkflows((items) => [workflow, ...items]); setWorkflowName(""); setWorkflowTemplate("blank");
+    setWorkflows((items) => [workflow, ...items]); setWorkflowName(""); setWorkflowTemplate(demoMode ? "triage" : "blank");
+    if (template === "triage") setRunInput(triageSample);
     await openWorkflow(workspaceId, workflow.id);
-    announce(workflowTemplate === "starter" ? "Starter draft is ready to publish or customize." : "Draft created. Add or connect nodes to begin.", "success");
+    announce(template === "triage" ? "Incident triage is ready. Publish it, then start a run with the sample incident."
+      : template === "starter" ? "Starter draft is ready to publish or customize." : "Draft created. Add or connect nodes to begin.", "success");
   });
   const grantMember = () => void runAction(async () => {
     if (!workspaceId || !me) return;
@@ -532,7 +564,7 @@ export default function StudioPage() {
         {workspace && <><div className="sidebar-section-label workflow-label">WORKFLOWS <span>{workflows.length}</span></div>
           {role !== "viewer" && <form className="sidebar-form" onSubmit={(event) => { event.preventDefault(); createWorkflow(); }}>
             <label htmlFor="workflow-name">Create a workflow</label><div className="inline-input"><input id="workflow-name" value={workflowName} onChange={(event) => setWorkflowName(event.target.value)} placeholder="e.g. Issue triage" maxLength={160} /><button type="submit" disabled={busy || !workflowName.trim()} aria-label="Create workflow">＋</button></div>
-            <label htmlFor="workflow-template">Starting point</label><select id="workflow-template" value={workflowTemplate} onChange={(event) => setWorkflowTemplate(event.target.value as "blank" | "starter")}><option value="blank">Blank canvas</option><option value="starter">Manual → mock action → end</option></select>
+            <label htmlFor="workflow-template">Starting point</label><select id="workflow-template" value={workflowTemplate} onChange={(event) => setWorkflowTemplate(event.target.value as WorkflowTemplate)}><option value="triage">Incident triage: AI agent + approval</option><option value="starter">Manual → mock action → end</option><option value="blank">Blank canvas</option></select>
           </form>}
           <nav className="workflow-list" aria-label="Workflows">{workflows.length ? workflows.map((item) => <div key={item.id} className={`workflow-list-item ${selected?.id === item.id ? "active" : ""}`}>
             <button type="button" onClick={() => { if (dirty && !window.confirm("Leave this unsaved draft?")) return; void openWorkflow(workspace.id, item.id); }}>
@@ -549,7 +581,7 @@ export default function StudioPage() {
 
       <section className="studio-main">
         {notice && <div className={`studio-notice ${notice.kind}`} role="status"><span>{notice.kind === "error" ? "!" : "✓"}</span>{notice.text}<button type="button" aria-label="Dismiss notice" onClick={() => setNotice(null)}>×</button></div>}
-        {!selected || !graph || !workspace ? <div className="studio-empty"><span className="empty-symbol">◇</span><p className="studio-kicker">YOUR CANVAS AWAITS</p><h1>{workspace ? "Create your first workflow" : "Create a workspace"}</h1><p>{workspace ? "Name a workflow in the sidebar. Choose the starter to publish and run a working example, or begin with a blank canvas." : "Workspaces keep your workflows and runs organized with clear access roles."}</p></div> : <>
+        {!selected || !graph || !workspace ? <div className="studio-empty"><span className="empty-symbol">◇</span><p className="studio-kicker">YOUR CANVAS AWAITS</p><h1>{workspace ? "Create your first workflow" : "Create a workspace"}</h1><p>{workspace ? (demoMode ? "Name a workflow in the sidebar and keep the Incident triage starting point. Publish it, start a run with the sample incident, then approve the request to see an AI agent, a condition, and a human checkpoint work together." : "Name a workflow in the sidebar. Choose a starter to publish and run a working example, or begin with a blank canvas.") : "Workspaces keep your workflows and runs organized with clear access roles."}</p>{demoMode && <a className="studio-guide-link" href="/how-it-works">How Automiq works ↗</a>}</div> : <>
           <div className="studio-heading"><div><p className="studio-kicker">{workspace.name.toUpperCase()} / WORKFLOW BUILDER</p><h1>{selected.name}</h1><div className="heading-meta"><span className={`status-chip ${selected.status}`}>{selected.status}</span><span>Draft revision {selected.draft_revision}</span><span>{latestVersion ? `Published v${latestVersion.version}` : "Not published"}</span>{dirty && <span className="unsaved-dot">Unsaved changes</span>}</div></div>
             <div className="heading-actions"><button type="button" className="studio-secondary" onClick={validate} disabled={!canEdit || busy}>Validate</button><button type="button" className="studio-secondary" onClick={save} disabled={!canEdit || !dirty || busy}>Save draft</button><button type="button" className="studio-primary" onClick={() => setConfirmPublish(true)} disabled={!canEdit || busy || dirty}>Publish <span aria-hidden="true">↗</span></button></div>
           </div>
