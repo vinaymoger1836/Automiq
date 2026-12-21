@@ -1,5 +1,7 @@
 # Automiq
 
+> **Live demo: [automiq.duckdns.org](https://automiq.duckdns.org)**: sign in with Google, then publish and run the one-click *Incident triage* starter in about a minute. GitHub, Slack, and the AI model are simulated, so nothing you do reaches a real service. [How it works](https://automiq.duckdns.org/how-it-works) covers the architecture and the life of a run. The demo runs on one small VM, and its data may be reset.
+
 Automiq is a versioned workflow automation engine. A signed-in user can create a workspace, draw and publish a workflow, run it through Temporal, and inspect its progress. PostgreSQL holds workspace and run state; Redis and Temporal are local Compose services. Phase 4 adds signed GitHub issue triggers, schedules, and GitHub/Slack integrations. Phase 5 adds bounded agent classification and durable human approvals. Phase 6 adds local operations checks, limits, retention, and measured synthetic performance; all three fake-provider phase gates passed locally. HTTP actions use a deterministic mock by default; an operator can opt in to one restricted HTTPS GET destination.
 
 ## Requirements
